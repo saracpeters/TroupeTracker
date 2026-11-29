@@ -47,6 +47,11 @@ main{padding-block:20px;display:flex;flex-direction:column;gap:20px}
 .between{justify-content:space-between;align-items:center}
 .muted{color:var(--muted);font-size:.85rem}
 .scroll{overflow-x:auto}
+.gridwrap{overflow:auto;max-height:calc(100vh - 190px);border:1px solid var(--line);border-radius:8px}
+.gridwrap table{border-collapse:separate;border-spacing:0}
+.gridwrap th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:0 1px 0 var(--line)}
+.gridwrap td:first-child,.gridwrap th:first-child{position:sticky;left:0;background:var(--surface);box-shadow:1px 0 0 var(--line);z-index:1}
+.gridwrap th:first-child{z-index:3;box-shadow:1px 1px 0 var(--line)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;white-space:nowrap}
@@ -249,7 +254,7 @@ function render(){
   if(!S.mode){app.replaceChildren(shell(null,loginView()));return;}
   var OWN='owner';
   var tabs=isAdmin()
-    ?[['feis','Feis results','results'],['adv','Advancement','advancement'],['analytics','Analytics','analytics'],['year','Season summary','results'],['roster','Dancer grid','any'],['classlv','Class levels','any'],['attend','Attendance','attendance'],['entry','Enter results',OWN],['notes','Notes','notes'],['dancers','Dancers',OWN],['videos','Videos','videos'],['feiseanna','Feiseanna',OWN],['staff','Staff',OWN]]
+    ?[['feis','Feis results','results'],['adv','Advancement','advancement'],['analytics','Analytics','analytics'],['year','Season summary','results'],['roster','Dancer grid','any'],['classlv','Class levels','any'],['attend','Feis Attendance','attendance'],['entry','Enter results',OWN],['notes','Notes','notes'],['dancers','Dancers',OWN],['videos','Videos','videos'],['feiseanna','Feiseanna',OWN],['staff','Staff',OWN]]
       .filter(function(t){return t[2]===OWN?isOwner():t[2]==='any'?true:canSee(t[2]);})
     :[['mine','My dancer'],['entry','Enter results']];
   if(tabs.length&&!tabs.some(function(t){return t[0]===S.tab;}))S.tab=tabs[0][0];
@@ -477,36 +482,34 @@ function viewRoster(){
         h('option',{value:'all',selected:RV.cls==='all'},'All classes'),
         classes.map(function(c){return h('option',{value:c,selected:RV.cls===c},c);})))),
     h('p',{class:'muted',style:'margin:0'},'Click a column heading to sort by name, class, highest level or any dance. Level colours run from Beginner A (green) up to Open Champion (purple).'),
-    h('div',{class:'scroll'},h('table',null,
+    h('div',{class:'gridwrap'},h('table',null,
       h('thead',null,h('tr',null,[th('name','Dancer'),th('class','Class'),th('top','Highest level')].concat(cols.map(function(dn){return th(dn,dn);})))),
       h('tbody',null,rows.map(function(d){var t=topRank(d);
         return h('tr',null,[h('td',null,h('b',null,d.name)),h('td',null,className(d)),h('td',{class:'lv lv'+t},t?RANK_NAMES[t]:'–')].concat(cols.map(function(dn){return lvCell(d,dn);})));}))))));
   return wrap;
 }
+var CL={sort:'top',dir:-1};
 function viewClassLevels(){
   var wrap=h('div',{class:'stack'});
   var by={};S.data.dancers.forEach(function(d){(by[className(d)]=by[className(d)]||[]).push(d);});
   var names=Object.keys(by).sort();
-  var avgOf={};names.forEach(function(n){var a=by[n].map(avgRank).filter(function(x){return x>0;});avgOf[n]=a.length?a.reduce(function(x,y){return x+y;},0)/a.length:0;});
-  function fmt(x){return x?x.toFixed(1):'–';}
+  function sth(k,label){return h('th',{class:'sortable','aria-sort':CL.sort===k?(CL.dir>0?'ascending':'descending'):'none'},
+    h('button',{onclick:function(){if(CL.sort===k)CL.dir=-CL.dir;else{CL.sort=k;CL.dir=k==='name'?1:-1;}render();}},label+(CL.sort===k?(CL.dir>0?' ▲':' ▼'):'')));}
   wrap.append(h('div',{class:'card stack'},h('h2',null,'Classes at a glance'),
-    h('p',{class:'muted',style:'margin:0'},'Level score: Beginner A = 1, Beginner B = 2, Intermediate = 3, Placed out = 4, Open Champion = 5, averaged across a dancer’s dances (reel, light jig, slip jig, single jig, treble jig, hornpipe, traditional set).'),
-    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Class','Dancers','Class average'].map(function(x){return h('th',null,x);}))),
-      h('tbody',null,names.map(function(n){return h('tr',null,h('td',null,n),h('td',null,by[n].length),h('td',null,fmt(avgOf[n])));}))))));
+    h('p',{class:'muted',style:'margin:0'},'Each dancer’s current level in every dance, grouped by class. Click a column heading to sort by name, highest level or any dance. Class placement is your call: levels, age and readiness.'),
+    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Class','Dancers'].map(function(x){return h('th',null,x);}))),
+      h('tbody',null,names.map(function(n){return h('tr',null,h('td',null,n),h('td',null,by[n].length));}))))));
   names.forEach(function(n){
-    var ds=by[n].slice().sort(function(a,b){return avgRank(b)-avgRank(a)||(a.name||'').localeCompare(b.name||'');});
+    var ds=by[n].slice().sort(function(a,b){var k=CL.sort,x,y;
+      if(k==='name'){x=(a.name||'').toLowerCase();y=(b.name||'').toLowerCase();}
+      else if(k==='top'){x=topRank(a);y=topRank(b);}else{x=lvRank(levelOf(a,k));y=lvRank(levelOf(b,k));}
+      var c=x<y?-1:x>y?1:0;return c?c*CL.dir:(a.name||'').localeCompare(b.name||'');});
     var cols=danceCols(ds);
-    var card=h('div',{class:'card stack'},h('h2',null,n,' ',h('span',{class:'muted'},ds.length+' dancer'+(ds.length===1?'':'s')+' · class average '+fmt(avgOf[n]))));
+    var card=h('div',{class:'card stack'},h('h2',null,n,' ',h('span',{class:'muted'},ds.length+' dancer'+(ds.length===1?'':'s'))));
     card.append(h('div',{class:'scroll'},h('table',null,
-      h('thead',null,h('tr',null,['Dancer','Score','vs class','Note'].concat(cols).map(function(x){return h('th',null,x);}))),
-      h('tbody',null,ds.map(function(d){
-        var a=avgRank(d),diff=a&&avgOf[n]?a-avgOf[n]:null,note=null;
-        if(a&&ds.length>1){
-          var best=n,bd=Math.abs(a-avgOf[n]);
-          names.forEach(function(m){if(m!==n&&avgOf[m]&&Math.abs(a-avgOf[m])<bd){bd=Math.abs(a-avgOf[m]);best=m;}});
-          if(best!==n&&Math.abs(a-avgOf[n])-bd>=0.5)note=h('span',{class:'pill move'},'Closer to '+best);
-        }
-        var tr=h('tr',null,h('td',null,h('b',null,d.name)),h('td',null,fmt(a)),h('td',null,diff===null?'–':(diff>0?'+':'')+diff.toFixed(1)),h('td',null,note||''));
+      h('thead',null,h('tr',null,[['name','Dancer'],['top','Highest']].concat(cols.map(function(x){return [x,x];})).map(function(c){return sth(c[0],c[1]);}))),
+      h('tbody',null,ds.map(function(d){var t=topRank(d);
+        var tr=h('tr',null,h('td',null,h('b',null,d.name)),h('td',{class:'lv lv'+t},t?RANK_NAMES[t]:'–'));
         cols.forEach(function(dn){tr.append(lvCell(d,dn));});return tr;
       })))));
     wrap.append(card);

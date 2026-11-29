@@ -7,14 +7,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 :root{
-  --bg:#f5f7f5; --surface:#ffffff; --ink:#14231f; --muted:#5b6b66; --line:#d8e0dc;
-  --accent:#0f6b4f; --accent-ink:#ffffff; --gold:#9a6b0a; --gold-bg:#fbf1d9; --bad:#b3261e;
+  --bg:#f6f4f4; --surface:#ffffff; --ink:#1c1a1b; --muted:#5f5a5c; --line:#e3dcdd;
+  --accent:#bc2f40; --accent-ink:#ffffff; --gold:#9a6b0a; --gold-bg:#fbf1d9; --bad:#b3261e;
   --head:'Space Grotesk',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0f1815; --surface:#17241f; --ink:#e8f0ed; --muted:#9bada7; --line:#2a3b35;
-  --accent:#4cc79b; --accent-ink:#06130e; --gold:#e8b84a; --gold-bg:#3a2e10; --bad:#ff8a80; color-scheme:dark}}
+  --bg:#141112; --surface:#1f1b1c; --ink:#f1ecec; --muted:#a79fa1; --line:#342d2f;
+  --accent:#d4475b; --accent-ink:#ffffff; --gold:#e8b84a; --gold-bg:#3a2e10; --bad:#ff8a80; color-scheme:dark}}
 [hidden]{display:none!important}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -22,7 +22,7 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);padding-bot
 h1,h2,h3{font-family:var(--head);margin:0}
 h1{font-size:1.25rem} h2{font-size:1.2rem} h3{font-size:1rem}
 .wrap{max-width:880px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:9}
+header{border-top:4px solid var(--accent);background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:9}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding-block:10px}
 .bar .who{margin-left:auto;display:flex;gap:12px;align-items:center;font-size:.8rem;color:var(--muted)}
 nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:8px}
@@ -79,6 +79,7 @@ th.sort{cursor:pointer;text-decoration:underline}
 .chk{flex-direction:row;align-items:center;gap:8px;font-size:.9rem;color:var(--ink);font-weight:400;letter-spacing:0}
 .chk input{width:auto;min-height:0}
 .note{padding-top:10px;border-top:1px solid var(--line)}
+.logo{height:46px;width:auto;display:block;background:#fff;border-radius:6px;padding:2px 4px}.logo.big{height:110px;margin:4px auto 0}.brand{display:flex;align-items:center;gap:12px}.brand h1{line-height:1.15}.brand small{display:block;font:500 .7rem var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .narrow{max-width:520px;margin:0 auto;width:100%}
 </style>
 </head>
@@ -259,7 +260,7 @@ function render(){
 function shell(tabs,main){
   return h('div',null,
     h('header',null,h('div',{class:'wrap'},
-      h('div',{class:'bar'},h('h1',null,'Troupe Feis Results'),
+      h('div',{class:'bar'},h('div',{class:'brand'},h('img',{class:'logo',src:'https://images.squarespace-cdn.com/content/v1/5b571f0fe74940a2625cfc8f/1532612553145-46L9EHBIEBOO2PXM1BG3/Peters_Logo_notag.jpg?format=750w',alt:'Peters School of Irish Dance',onerror:function(e){e.target.hidden=true;}}),h('h1',null,'Troupe Feis Results',h('small',null,'Peters School of Irish Dance'))),
         S.mode?h('span',{class:'who'},isAdmin()?(isOwner()?'Studio':'Staff · '+((S.data.me&&S.data.me.name)||'')):'Family',h('button',{class:'link',onclick:logout},'Sign out')):null),
       tabs?h('nav',null,tabs.map(function(t){return h('button',{class:'tab','aria-current':String(S.tab===t[0]),onclick:function(){S.tab=t[0];S.error='';render();}},t[1]);})):null)),
     h('div',{class:'wrap'},tabs?main:h('main',null,main)));
@@ -279,6 +280,7 @@ function loginView(){
     h('label',null,'Password',pw),
     h('div',{class:'row'},h('button',{class:'primary',onclick:function(){if(pw.value)adminLogin(pw.value,user.value.trim());}},'Open studio view')));
   return h('div',{class:'narrow stack'},
+    h('img',{class:'logo big',src:'https://images.squarespace-cdn.com/content/v1/5b571f0fe74940a2625cfc8f/1532612553145-46L9EHBIEBOO2PXM1BG3/Peters_Logo_notag.jpg?format=750w',alt:'Peters School of Irish Dance',onerror:function(e){e.target.hidden=true;}}),
     h('div',{class:'card stack'},h('h2',null,'Find your dancer'),
       S.names.length?null:empty('No dancers have been added yet. Check back after the studio sets up the troupe.'),
       S.names.length?[h('label',null,'Dancer',sel),h('label',null,'Family code',code),

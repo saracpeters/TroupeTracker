@@ -85,7 +85,7 @@ th.sort{cursor:pointer;text-decoration:underline}
 .chk input{width:auto;min-height:0}
 .note{padding-top:10px;border-top:1px solid var(--line)}
 .logo{height:46px;width:auto;display:block;background:#fff;border-radius:6px;padding:2px 4px}.logo.big{height:110px;margin:4px auto 0}.brand{display:flex;align-items:center;gap:12px}.brand h1{line-height:1.15}.brand small{display:block;font:500 .7rem var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.fambar{padding:2px 0}.fambar .row{gap:8px}
+.dances{font-size:.82rem;margin-top:4px;max-width:44ch}.fambar{padding:2px 0}.fambar .row{gap:8px}
 .narrow{max-width:520px;margin:0 auto;width:100%}
 </style>
 </head>
@@ -824,7 +824,7 @@ function viewAttendance(){
     var today=new Date().toISOString().slice(0,10);
     var next=feis.filter(function(f){return (f.date||'')>=today;})[0];
     S.attFeis=(next||feis[feis.length-1]).id;}
-  var map={};(S.data.attendance||[]).forEach(function(a){if(a.feisId===S.attFeis)map[a.dancerId]=a.status;});
+  var map={},dmap={};(S.data.attendance||[]).forEach(function(a){if(a.feisId===S.attFeis){map[a.dancerId]=a.status;dmap[a.dancerId]=a.dances||'';}});
   var counts={going:0,maybe:0,notgoing:0,none:0};
   S.data.dancers.forEach(function(d){counts[map[d.id]||'none']++;});
   var f=byId(feis,S.attFeis);
@@ -840,7 +840,7 @@ function viewAttendance(){
     var sel=h('select',{'aria-label':'Attendance for '+d.name,disabled:!isOwner(),onchange:async function(e){
       var y=window.scrollY;await mutate('saveAttendance',{feisId:S.attFeis,dancerId:d.id,status:e.target.value});window.scrollTo(0,y);}},
       [['','Not set'],['going','Going'],['maybe','Maybe'],['notgoing','Not going']].map(function(o){return h('option',{value:o[0],selected:o[0]===cur},o[1]);}));
-    return h('tr',null,h('td',null,d.name,h('div',{class:'muted'},d.troupe||'')),h('td',{style:'min-width:150px'},sel));});
+    return h('tr',null,h('td',null,d.name,h('div',{class:'muted'},d.troupe||''),dmap[d.id]?h('div',{class:'dances'},h('b',null,'Dancing: '),dmap[d.id]):null),h('td',{style:'min-width:150px'},sel));});
   wrap.append(h('div',{class:'card stack'},h('h2',null,f.name),
     h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Dancer','Status'].map(function(x){return h('th',null,x);}))),h('tbody',null,rows)))));
   return wrap;

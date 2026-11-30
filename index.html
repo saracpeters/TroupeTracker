@@ -830,15 +830,31 @@ function viewAttendance(){
   var f=byId(feis,S.attFeis);
   var pick=h('select',{id:'att-feis',onchange:function(e){S.attFeis=e.target.value;render();}},
     feis.map(function(x){return h('option',{value:x.id,selected:x.id===S.attFeis},x.name+' · '+fmtDate(x.date));}));
+  var order=S.attSort&&S.attSort!=='name'?S.attSort:null;
+  var list=S.data.dancers.slice().sort(function(a,b){
+    if(order){var ra=(map[a.id]||'none')===order?0:1,rb=(map[b.id]||'none')===order?0:1;if(ra!==rb)return ra-rb;}
+    return sortName(a,b);});
+  var sortSel=h('select',{id:'att-sort',onchange:function(e){S.attSort=e.target.value;var y=window.scrollY;render();window.scrollTo(0,y);}},
+    [['name','Name (A–Z)'],['going','Going first'],['notgoing','Not going first'],['none','Not set first'],['maybe','Maybe first']].map(function(o){return h('option',{value:o[0],selected:(S.attSort||'name')===o[0]},o[1]);}));
   wrap.append(h('div',{class:'card stack'},h('h2',null,'Who is going'),
-    h('label',null,'Feis',pick),
+    h('div',{class:'grid'},h('label',null,'Feis',pick),h('label',null,'Sort by',sortSel)),
     h('div',{class:'tiles'},
-      h('div',{class:'tile'},h('b',null,counts.going),'Going'),h('div',{class:'tile'},h('b',null,counts.maybe),'Maybe'),
-      h('div',{class:'tile'},h('b',null,counts.notgoing),'Not going'),h('div',{class:'tile'},h('b',null,counts.none),'Not set'))));
-  var rows=S.data.dancers.slice().sort(sortName).map(function(d){
+      h('div',{class:'tile','data-cnt':'going'},h('b',null,counts.going),'Going'),h('div',{class:'tile','data-cnt':'maybe'},h('b',null,counts.maybe),'Maybe'),
+      h('div',{class:'tile','data-cnt':'notgoing'},h('b',null,counts.notgoing),'Not going'),h('div',{class:'tile','data-cnt':'none'},h('b',null,counts.none),'Not set'))));
+    var rows=list.map(function(d){
     var cur=map[d.id]||'';
     var sel=h('select',{'aria-label':'Attendance for '+d.name,disabled:!isOwner(),onchange:async function(e){
-      var y=window.scrollY;await mutate('saveAttendance',{feisId:S.attFeis,dancerId:d.id,status:e.target.value});window.scrollTo(0,y);}},
+      var st=e.target.value,box=e.target;box.disabled=true;
+      var r=await run(function(){return api('saveAttendance',Object.assign(authPayload(),{feisId:S.attFeis,dancerId:d.id,status:st}));});
+      box.disabled=false;
+      if(S.error){var y=window.scrollY;render();window.scrollTo(0,y);return;}
+      /* update in place: no full re-render, so the page never jumps */
+      var list=(S.data.attendance||[]).filter(function(a){return !(a.feisId===S.attFeis&&a.dancerId===d.id);});
+      var prev=(S.data.attendance||[]).filter(function(a){return a.feisId===S.attFeis&&a.dancerId===d.id;})[0];
+      if(st)list.push({dancerId:d.id,feisId:S.attFeis,status:st,dances:prev?prev.dances:''});
+      S.data.attendance=list;
+      var c={going:0,maybe:0,notgoing:0,none:0};S.data.dancers.forEach(function(x){var a=list.filter(function(q){return q.feisId===S.attFeis&&q.dancerId===x.id;})[0];c[a?a.status:'none']++;});
+      Object.keys(c).forEach(function(k){var el=document.querySelector('[data-cnt="'+k+'"] b');if(el)el.textContent=c[k];});}},
       [['','Not set'],['going','Going'],['maybe','Maybe'],['notgoing','Not going']].map(function(o){return h('option',{value:o[0],selected:o[0]===cur},o[1]);}));
     return h('tr',null,h('td',null,d.name,h('div',{class:'muted'},d.troupe||''),dmap[d.id]?h('div',{class:'dances'},h('b',null,'Dancing: '),dmap[d.id]):null),h('td',{style:'min-width:150px'},sel));});
   wrap.append(h('div',{class:'card stack'},h('h2',null,f.name),

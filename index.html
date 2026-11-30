@@ -85,6 +85,7 @@ th.sort{cursor:pointer;text-decoration:underline}
 .chk input{width:auto;min-height:0}
 .note{padding-top:10px;border-top:1px solid var(--line)}
 .logo{height:46px;width:auto;display:block;background:#fff;border-radius:6px;padding:2px 4px}.logo.big{height:110px;margin:4px auto 0}.brand{display:flex;align-items:center;gap:12px}.brand h1{line-height:1.15}.brand small{display:block;font:500 .7rem var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fambar{padding:2px 0}.fambar .row{gap:8px}
 .narrow{max-width:520px;margin:0 auto;width:100%}
 </style>
 </head>
@@ -106,7 +107,7 @@ var LEVELS=['Beginner A','Beginner B','Intermediate','Open Champion'];
 var VIDEO_LEVELS=LEVELS.concat(['All levels']);
 var FEIS_TYPES={grade:'Grade feis',championship:'Major championship'};
 
-var S={names:[],mode:null,auth:null,data:null,tab:null,dancerId:null,year:null,adminFeisId:null,
+var S={drafts:{},addSib:false,names:[],mode:null,auth:null,data:null,tab:null,dancerId:null,year:null,adminFeisId:null,
   form:{feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false},
   busy:false,error:'',loginMsg:''};
 
@@ -221,12 +222,34 @@ async function boot(){
   }
   render();
 }
-async function familyLogin(dancerId,code){
+function famList(){try{var l=JSON.parse(store('feis.family')||'[]');return Array.isArray(l)?l:[];}catch(e){return [];}}
+function famAdd(e){var l=famList().filter(function(x){return x.dancerId!==e.dancerId;});l.push(e);store('feis.family',JSON.stringify(l));}
+async function familyLogin(dancerId,code,keepTab){
+  var tab=S.tab;
   var ok=await run(async function(){
     S.data=await api('familyData',{dancerId:dancerId,code:code});
-    S.mode='family';S.auth={code:code};S.dancerId=dancerId;S.tab='mine';
+    S.mode='family';S.auth={code:code};S.dancerId=dancerId;S.tab=keepTab&&tab?tab:'mine';S.addSib=false;
+    var dn=(S.data.dancers[0]&&S.data.dancers[0].name)||'';famAdd({dancerId:dancerId,code:code,name:dn});
     store('feis.login',JSON.stringify({dancerId:dancerId,code:code}));return true;});
   render();return ok;
+}
+function famBar(){
+  var l=famList();if(S.mode!=='family')return null;
+  var linked=l.map(function(x){return x.dancerId;});
+  var chips=l.map(function(x){var on=x.dancerId===S.dancerId;
+    return h('button',{class:'tab','aria-current':String(on),disabled:S.busy,onclick:function(){if(!on)familyLogin(x.dancerId,x.code,true);}},x.name||'Dancer');});
+  var sel=h('select',{id:'sib-dancer'},h('option',{value:''},'Choose a dancer'),
+    S.names.filter(function(d){return linked.indexOf(d.id)<0;}).sort(sortName).map(function(d){return h('option',{value:d.id},d.name);}));
+  var code=h('input',{id:'sib-code',type:'text',autocomplete:'off',autocapitalize:'off',placeholder:'Their family code'});
+  var form=S.addSib?h('div',{class:'card stack'},
+    h('div',{class:'grid'},h('label',null,'Dancer',sel),h('label',null,'Family code',code)),
+    h('div',{class:'row'},h('button',{class:'primary',disabled:S.busy,onclick:function(){
+      if(!sel.value||!code.value.trim()){S.error='Choose the dancer and enter their family code.';render();return;}
+      familyLogin(sel.value,code.value.trim(),true);}},'Add dancer'),
+      h('button',{class:'link',onclick:function(){S.addSib=false;render();}},'Cancel'))):null;
+  return h('div',{class:'stack fambar'},
+    h('div',{class:'row',style:'align-items:center'},h('span',{class:'muted'},l.length>1?'Switch dancer:':'Dancing with a sibling?'),chips,
+      h('button',{class:'link',onclick:function(){S.addSib=!S.addSib;render();}},'+ Add another dancer')),form);
 }
 async function adminLogin(password,staffUser){
   S.showStudio=true;S.lastUser=staffUser||'';
@@ -236,7 +259,7 @@ async function adminLogin(password,staffUser){
     S.mode='admin';S.auth=auth;S.dancerId=null;S.tab='feis';return true;});
   render();return ok;
 }
-function logout(){S.mode=null;S.showStudio=false;S.auth=null;S.data=null;S.dancerId=null;S.error='';S.form={feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false};store('feis.login',null);render();}
+function logout(){S.mode=null;S.showStudio=false;S.auth=null;S.data=null;S.dancerId=null;S.error='';S.form={feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false};store('feis.login',null);store('feis.family',null);S.drafts={};S.addSib=false;render();}
 async function reload(){
   await run(async function(){
     if(isAdmin())S.data=await api('adminData',authPayload());
@@ -268,7 +291,7 @@ function shell(tabs,main){
       h('div',{class:'bar'},h('div',{class:'brand'},h('img',{class:'logo',src:'https://images.squarespace-cdn.com/content/v1/5b571f0fe74940a2625cfc8f/1532612553145-46L9EHBIEBOO2PXM1BG3/Peters_Logo_notag.jpg?format=750w',alt:'Peters School of Irish Dance',onerror:function(e){e.target.hidden=true;}}),h('h1',null,'Troupe Feis Results',h('small',null,'Peters School of Irish Dance'))),
         S.mode?h('span',{class:'who'},isAdmin()?(isOwner()?'Studio':'Staff · '+((S.data.me&&S.data.me.name)||'')):'Family',h('button',{class:'link',onclick:logout},'Sign out')):null),
       tabs?h('nav',null,tabs.map(function(t){return h('button',{class:'tab','aria-current':String(S.tab===t[0]),onclick:function(){S.tab=t[0];S.error='';render();}},t[1]);})):null)),
-    h('div',{class:'wrap'},tabs?main:h('main',null,main)));
+    h('div',{class:'wrap'},famBar()?h('div',{style:'padding-top:14px'},famBar()):null,tabs?main:h('main',null,main)));
 }
 function empty(t){return h('div',{class:'empty'},t);}
 
@@ -403,10 +426,13 @@ function viewEntry(){
   var feis=byId(S.data.feis,F.feisId);
   var key=F.feisId+'|'+d.id;
   if(F.loadedKey!==key){
+    if(F.loadedKey&&F.loadedKey.indexOf('|')>0&&Object.keys(F.rows).length)S.drafts[F.loadedKey]={rows:F.rows,number:F.number};
     F.loadedKey=key;F.rows={};F.status='';F.ok=false;F.number='';
+    var dr=S.drafts[key];
     var ex=S.data.results.filter(function(r){return r.feisId===F.feisId&&r.dancerId===d.id;});
     ex.forEach(function(r){F.rows[r.dance]={on:true,competitors:r.competitors,place:r.place,judge:r.judge||'',status:r.status||'placed'};});
     if(ex.length)F.number=ex[0].number;
+    if(dr){F.rows=dr.rows;F.number=dr.number;F.status='Your unsaved entries for this dancer were kept. Press Save when you’re ready.';delete S.drafts[key];}
   }
   var fsel=h('select',{id:'entry-feis',onchange:function(e){F.feisId=e.target.value;F.loadedKey='';render();}},
     h('option',{value:''},'Choose the feis'),
@@ -447,6 +473,7 @@ async function saveEntry(d,list,statusEl){
   F.status='Saving…';F.ok=false;statusEl.className='muted';statusEl.textContent='Saving…';
   var r=await run(function(){return api('saveResults',Object.assign(authPayload(),{dancerId:d.id,feisId:F.feisId,number:F.number,rows:rows}));});
   if(S.error){F.status=S.error;S.error='';F.ok=false;statusEl.className='err';statusEl.textContent=F.status;return;}
+  delete S.drafts[F.loadedKey];
   F.status='Saved '+r.saved+' result(s)'+(r.removed?' and removed '+r.removed:'')+'.';F.ok=true;
   var keep=F.loadedKey;
   await reload();

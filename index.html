@@ -294,7 +294,7 @@ async function adminLogin(password,staffUser){
   var ok=await run(async function(){
     var auth=staffUser?{staffUser:staffUser,password:password}:{password:password};
     S.data=await api('adminData',auth);
-    S.mode='admin';S.auth=auth;S.dancerId=null;S.tab='feis';return true;});
+    S.mode='admin';S.auth=auth;S.dancerId=null;S.tab='home';return true;});
   render();return ok;
 }
 function logout(){S.mode=null;S.showStudio=false;S.auth=null;S.data=null;S.dancerId=null;S.error='';S.form={feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false};store('feis.login',null);store('feis.family',null);S.drafts={};S.addSib=false;render();}
@@ -315,12 +315,12 @@ function render(){
   if(!S.mode){app.replaceChildren(shell(null,loginView()));return;}
   var OWN='owner';
   var tabs=isAdmin()
-    ?[['feis','Feis results','results'],['adv','Advancement','advancement'],['analytics','Analytics','analytics'],['year','Season summary','results'],['roster','Dancer grid','any'],['classlv','Class levels','any'],['attend','Feis Attendance','attendance'],['entry','Enter results',OWN],['notes','Notes','notes'],['dancers','Dancers',OWN],['videos','Videos','videos'],['feiseanna','Feiseanna',OWN],['staff','Staff',OWN]]
+    ?[['home','Home','any'],['feis','Feis results','results'],['adv','Advancement','advancement'],['analytics','Analytics','analytics'],['year','Season summary','results'],['roster','Dancer grid','any'],['classlv','Class levels','any'],['attend','Feis Attendance','attendance'],['entry','Enter results',OWN],['notes','Notes','notes'],['dancers','Dancers',OWN],['videos','Videos','videos'],['feiseanna','Feiseanna',OWN],['staff','Staff',OWN]]
       .filter(function(t){return t[2]===OWN?isOwner():t[2]==='any'?true:canSee(t[2]);})
     :[['mine','My dancer'],['entry','Enter results']];
   document.body.classList.toggle('staffmode',isAdmin());
   if(tabs.length&&S.tab!=='dancer'&&!tabs.some(function(t){return t[0]===S.tab;}))S.tab=tabs[0][0];
-  var views={mine:viewMine,entry:viewEntry,feis:viewFeis,adv:viewAdvancement,year:viewYear,dancers:viewDancers,videos:viewVideos,feiseanna:viewFeiseanna,analytics:viewAnalytics,roster:viewRoster,classlv:viewClassLevels,attend:viewAttendance,notes:viewNotes,staff:viewStaff,dancer:viewDancerProfile};
+  var views={home:viewHome,mine:viewMine,entry:viewEntry,feis:viewFeis,adv:viewAdvancement,year:viewYear,dancers:viewDancers,videos:viewVideos,feiseanna:viewFeiseanna,analytics:viewAnalytics,roster:viewRoster,classlv:viewClassLevels,attend:viewAttendance,notes:viewNotes,staff:viewStaff,dancer:viewDancerProfile};
   var main=h('main',null,S.error?h('div',{class:'msg err'},S.error):null,tabs.length?views[S.tab]():h('div',{class:'card'},empty('No reports have been shared with you yet. Ask the studio owner.')));
   var oldNav=app.querySelector('header nav'),keep=oldNav?oldNav.scrollLeft:0;
   app.replaceChildren(shell(tabs,main));
@@ -958,6 +958,61 @@ function delButton(label,fn){
 
 /* ---------- studio: attendance ---------- */
 var ATT_LABELS={going:'Going',maybe:'Maybe',notgoing:'Not going'};
+function viewHome(){
+  var wrap=h('div',{class:'stack home'});
+  var name=(S.data&&S.data.me&&S.data.me.name)||'Sara';
+  var today=new Date().toISOString().slice(0,10);
+  var feis=(S.data.feis||[]).slice();
+  var endOf=function(f){return f.endDate||f.date||'';};
+  var up=feis.filter(function(f){return endOf(f)>=today;}).sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
+  var past=feis.filter(function(f){return endOf(f)<today;}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
+  var hasAtt=canSee('attendance'),hasRes=canSee('results');
+  var att=S.data.attendance||[],res=S.data.results||[];
+  function go(tab,fn){return function(){if(fn)fn();S.tab=tab;S.error='';render();window.scrollTo(0,0);};}
+  function daysAway(f){var a=new Date(f.date+'T00:00:00'),b=new Date(today+'T00:00:00');var n=Math.round((a-b)/864e5);
+    return n<=0?'Happening now':n===1?'Tomorrow':'In '+n+' days';}
+  wrap.append(h('div',{class:'card'},h('h2',{style:'margin:0 0 4px'},'Welcome, '+name),
+    h('div',{class:'muted'},'Everything you need for the troupe, in one place.')));
+  function upRow(f){
+    var c={going:0,maybe:0,notgoing:0};att.forEach(function(a){if(a.feisId===f.id&&c[a.status]!==undefined&&!isRet(a.dancerId))c[a.status]++;});
+    var set=c.going+c.maybe+c.notgoing,total=live().length;
+    var kids=[h('div',null,h('strong',null,f.name),' ',h('span',{class:'pill'},daysAway(f))),
+      h('div',{class:'muted'},fmtRange(f)+(f.type?' · '+(f.type==='championship'?'Championship':'Grade feis'):''))];
+    if(hasAtt)kids.push(h('div',{class:'muted'},c.going+' going · '+c.maybe+' maybe · '+c.notgoing+' not going · '+Math.max(0,total-set)+' not set'));
+    var btns=[];
+    if(hasAtt)btns.push(h('button',{onclick:go('attend',function(){S.attFeis=f.id;})},'Who’s going'));
+    return h('div',{class:'card stack'},kids,btns.length?h('div',{class:'row'},btns):null);}
+  wrap.append(h('div',{class:'card stack'},h('h3',{style:'margin:0'},'Upcoming feisanna'),
+    up.length?up.map(upRow):empty('No upcoming feisanna yet.')));
+  function pastRow(f){
+    var n=res.filter(function(r){return r.feisId===f.id;}).length;
+    var kids=[h('strong',null,f.name),h('div',{class:'muted'},fmtRange(f)+(hasRes?' · '+(n?n+' result'+(n===1?'':'s'):'no results entered yet'):''))];
+    return h('div',{class:'card stack'},kids,hasRes?h('div',{class:'row'},h('button',{onclick:go('feis',function(){FV.mode='feis';S.adminFeisId=f.id;})},'See results')):null);}
+  wrap.append(h('div',{class:'card stack'},h('h3',{style:'margin:0'},'Past feisanna'),
+    past.length?past.map(pastRow):empty('No past feisanna yet.')));
+  if(hasAtt&&up.length){
+    var nf=up[0],set={};att.forEach(function(a){if(a.feisId===nf.id)set[a.dancerId]=1;});
+    var miss=live().filter(function(d){return !set[d.id];}).length;
+    if(miss)wrap.append(h('div',{class:'card stack'},h('h3',{style:'margin:0'},'Needs attention'),
+      h('div',null,miss+' dancer'+(miss===1?' has':'s have')+' no attendance status for '+nf.name+'.'),
+      h('div',{class:'row'},h('button',{onclick:go('attend',function(){S.attFeis=nf.id;S.attSort='none';})},'Set attendance'))));}
+  if(canSee('advancement')&&S.data.results){
+    var readyL=[],oneL=[];
+    live().sort(sortName).forEach(function(d){var a=advStatus(d);
+      a.ready.forEach(function(x){readyL.push({d:d,t:x.dance+' ('+x.level+')'+(x.date?' · '+fmtRange(x):'')});});
+      a.progress.forEach(function(p){var m=/^(.*) (\d+) of (\d+)$/.exec(p);if(m&&+m[3]-+m[2]===1)oneL.push({d:d,t:m[1]+' · '+m[2]+' of '+m[3]+' wins'});});
+      if(a.prelimStatus!=='Placed out'&&a.prelim>=RULES.prelimLimit-1&&a.prelim<RULES.prelimLimit)oneL.push({d:d,t:'Preliminary Champion · '+a.prelim+' of '+RULES.prelimLimit+' wins'});});
+    function lst(title,arr,empt){return h('div',{class:'stack'},h('strong',null,title),arr.length?arr.map(function(x){
+      return h('div',null,h('button',{class:'link',onclick:function(){S.dprev='home';S.dview=x.d.id;S.tab='dancer';S.dq='';render();window.scrollTo(0,0);}},x.d.name),' ',h('span',{class:'muted'},x.t));}):h('div',{class:'muted'},empt));}
+    wrap.append(h('div',{class:'card stack'},h('h3',{style:'margin:0'},'Dancers close to moving up'),
+      lst('Ready to move up',readyL,'No one right now.'),lst('One win away',oneL,'No one right now.'),
+      h('div',{class:'row'},h('button',{onclick:go('adv')},'See full advancement'))));}
+  var links=[['feis','Feis results','See results by feis, dancer or level'],['adv','Advancement','Who is close to moving up'],['analytics','Analytics','Trends and stats'],['roster','Dancer grid','Every dancer and level'],['classlv','Class levels','Class placement'],['notes','Notes','Dancer notes'],['videos','Videos','Class videos'],['year','Season summary','The year at a glance']]
+    .filter(function(l){var t=l[0];return t==='roster'||t==='classlv'||canSee({feis:'results',adv:'advancement',year:'results'}[t]||t);});
+  wrap.append(h('div',{class:'card stack'},h('h3',{style:'margin:0'},'Quick links'),
+    h('div',{class:'tiles'},links.map(function(l){return h('button',{class:'tile',style:'text-align:left;cursor:pointer',onclick:go(l[0])},h('strong',null,l[1]),h('div',{class:'muted'},l[2]));}))));
+  return wrap;
+}
 function viewAttendance(){
   var wrap=h('div',{class:'stack'});
   var feis=S.data.feis.slice().sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});

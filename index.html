@@ -137,7 +137,7 @@ var ELIG_VALUES=['Yes','No','Placed out'];
 var GRADE_EXCLUDED=['Award Reel','Open Event','Preliminary Champion'];
 var LEVELS=['Beginner A','Beginner B','Intermediate','Open Champion'];
 var VIDEO_LEVELS=LEVELS.concat(['All levels']);
-var FEIS_TYPES={grade:'Grade feis',championship:'Major championship'};
+var FEIS_TYPES={grade:'Grade feis',championship:'Major championship',nationals:'Nationals',worlds:'World Championships'};
 
 var S={drafts:{},addSib:false,names:[],mode:null,auth:null,data:null,tab:null,dancerId:null,year:null,adminFeisId:null,
   form:{feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false},
@@ -977,7 +977,7 @@ function viewHome(){
     var c={going:0,maybe:0,notgoing:0};att.forEach(function(a){if(a.feisId===f.id&&c[a.status]!==undefined&&!isRet(a.dancerId))c[a.status]++;});
     var set=c.going+c.maybe+c.notgoing,total=live().length;
     var kids=[h('div',null,h('strong',null,f.name),' ',h('span',{class:'pill'},daysAway(f))),
-      h('div',{class:'muted'},fmtRange(f)+(f.type?' · '+(f.type==='championship'?'Championship':'Grade feis'):''))];
+      h('div',{class:'muted'},fmtRange(f)+(f.type?' · '+(FEIS_TYPES[f.type]||'Grade feis'):''))];
     if(hasAtt)kids.push(h('div',{class:'muted'},c.going+' going · '+c.maybe+' maybe · '+c.notgoing+' not going · '+Math.max(0,total-set)+' not set'));
     var btns=[];
     if(hasAtt)btns.push(h('button',{onclick:go('attend',function(){S.attFeis=f.id;})},'Who’s going'));
@@ -1217,7 +1217,7 @@ function viewFeiseanna(){
   var endd=h('input',{id:'new-feis-end',type:'date'});
   var type=h('select',{id:'new-feis-type'},Object.keys(FEIS_TYPES).map(function(k){return h('option',{value:k},FEIS_TYPES[k]);}));
   wrap.append(h('div',{class:'card stack'},h('h2',null,'Add a feis'),
-    h('p',{class:'muted',style:'margin:0'},'A grade feis hides Award Reel, Open Event and Preliminary Champion on the entry form. A major championship shows every dance.'),
+    h('p',{class:'muted',style:'margin:0'},'A grade feis hides Award Reel, Open Event and Preliminary Champion on the entry form. Major championships, Nationals and World Championships show every dance.'),
     h('div',{class:'grid'},h('label',null,'Name',name),h('label',null,'First day',date),h('label',null,'Last day (only if it runs over several days)',endd),h('label',null,'Type',type)),
     h('div',null,h('button',{class:'primary',disabled:S.busy,onclick:function(){
       mutate('saveFeis',{feis:{name:name.value,date:date.value,endDate:endd.value,type:type.value}});}},'Add feis'))));

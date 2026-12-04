@@ -606,14 +606,14 @@ function viewEntry(){
         h('label',null,'Place',h('input',{id:'p-'+id,type:'number',min:'1',inputmode:'numeric',value:placed?r.place:'',disabled:!on||!placed,oninput:set('place')})),
         h('label',null,'Competitors',h('input',{id:'c-'+id,type:'number',min:'1',inputmode:'numeric',value:r.competitors,disabled:!on,oninput:set('competitors')})),
         h('label',null,'Judge',h('input',{id:'j-'+id,type:'text',list:'judge-list',maxlength:'80',value:r.judge,disabled:!on,oninput:set('judge')})),
-        h('label',{class:'note-l'},'Notes (optional)',h('input',{id:'n-'+id,type:'text',maxlength:'300',placeholder:'Anything else about this dance',value:r.note||'',disabled:!on,oninput:set('note')})));})));
+        h('label',{class:'note-l'},'Notes (optional)',h('input',{id:'n-'+id,type:'text',maxlength:'300',value:r.note||'',disabled:!on,oninput:set('note')})));})));
   wrap.append(h('datalist',{id:'judge-list'},JUDGES.map(function(j){return h('option',{value:j});})));
   var status=h('span',{id:'entry-status',class:F.ok?'ok':(F.status?'err':'muted')},F.status||'Changes save automatically as you go.');
   wrap.append(h('div',{class:'row',style:'align-items:center'},
     h('button',{class:'primary',disabled:S.busy,onclick:function(){saveEntry(d,list,status);}},S.busy?'Saving…':'Save results'),status));
   return wrap;
 }
-function mkRows(list){var F=S.form;return list.map(function(dn){var r=F.rows[dn]||{};if(!r.on)r={};return {dance:dn,competitors:r.competitors,place:r.status&&r.status!=='placed'?'':r.place,judge:r.judge,note:r.note,status:(!r.status||r.status==='pending')?'placed':r.status};});}
+function mkRows(list){var F=S.form;return list.map(function(dn){var r=F.rows[dn]||{};if(!r.on)r={};return {dance:dn,on:!!r.on,competitors:r.competitors,place:r.status&&r.status!=='placed'?'':r.place,judge:r.judge,note:r.note,status:(!r.status||r.status==='pending')?'placed':r.status};});}
 /* Automatic saving: every edit is snapshotted and saved about a second later, even if the page changes in between. */
 var AUTO={t:null,snap:null,busy:false};
 function autoMsg(txt,cls){var el=document.getElementById('entry-status');if(el){el.className=cls;el.textContent=txt;}}
@@ -621,13 +621,13 @@ function touch(d,list){
   var F=S.form;F.dirty=true;
   AUTO.snap={dancerId:d.id,feisId:F.feisId,number:F.number,rows:mkRows(list),key:F.loadedKey};
   clearTimeout(AUTO.t);
-  if(!String(F.number||'').trim()){autoMsg('Enter the dancer number and your entries will save automatically.','muted');return;}
+  if(!F.feisId){return;}
   autoMsg('Saving…','muted');
   AUTO.t=setTimeout(runAuto,900);
 }
 async function runAuto(){
   if(AUTO.busy)return;
-  var snap=AUTO.snap;if(!snap||!String(snap.number||'').trim())return;
+  var snap=AUTO.snap;if(!snap||!snap.feisId)return;
   AUTO.snap=null;AUTO.busy=true;
   try{
     await api('saveResults',Object.assign(authPayload(),{dancerId:snap.dancerId,feisId:snap.feisId,number:snap.number,rows:snap.rows}));

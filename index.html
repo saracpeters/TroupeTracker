@@ -75,7 +75,7 @@ th.sortable{cursor:pointer;user-select:none}th.sortable button{all:unset;cursor:
   .dance-row{grid-template-columns:1fr 1fr;gap:8px 10px}
   .dance-row>*{min-width:0}
   .dance-row>div:first-child{grid-column:1/-1}
-  .dance-row>label:nth-child(2),.dance-row>label:nth-child(5){grid-column:1/-1}
+  .dance-row>.wide{grid-column:1/-1}
   .dance-row input:not(.cb),.dance-row select{width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:16px;min-height:42px}
   #entry-feis,#entry-number,#admin-pick{width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:16px}
   #app .card{min-width:0}
@@ -188,7 +188,10 @@ function adminLoad(){var raw=sstore('feis.admin')||store('feis.admin');if(!raw)r
 function adminClear(){sstore('feis.admin',null);store('feis.admin',null);}
 function sstore(k,v){try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);}catch(e){}return null;}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;}
-function dancesFor(feis){return feis&&feis.type==='grade'?DANCES.filter(function(d){return GRADE_EXCLUDED.indexOf(d)<0;}):DANCES;}
+var OPEN_OPTS=['Slip Jig / Hornpipe','Reel / Treble Jig'];
+function isOpenChamp(d){return !!d&&(levelOf(d,'Open Event')==='Yes'||DANCES.some(function(dn){return levelOf(d,dn)==='Open Champion';}));}
+function dancesFor(feis,d){return feis&&feis.type==='grade'?DANCES.filter(function(x){return GRADE_EXCLUDED.indexOf(x)<0||(x==='Open Event'&&isOpenChamp(d));}):DANCES;}
+function danceLabel(r){return r.dance==='Open Event'?'Open Champion Event'+(r.option?' ('+r.option+')':''):r.dance;}
 function seasonOf(d){var y=+(d||'').slice(0,4),m=+(d||'').slice(5,7);return m>=8?y:y-1;}
 function seasonLabel(y){return y+'–'+String(y+1).slice(2);}
 function minComp(){return +(S.data&&S.data.settings&&S.data.settings.minCompetitors)||6;}
@@ -429,7 +432,7 @@ function viewDancerProfile(){
       rc.append(h('div',{class:'stack',style:'gap:6px'},h('div',null,h('b',null,f.name),h('span',{class:'muted'},' · '+fmtRange(f))),
         by[id].sort(function(a,b){return DANCES.indexOf(a.dance)-DANCES.indexOf(b.dance);}).map(function(r){
           var meta=[resLevel(r,d),r.competitors===''?'':'group of '+r.competitors,r.judge||''].filter(Boolean).join(' · ');
-          return h('div',{class:'res'},h('div',{class:'row between'},h('span',null,r.dance),h('span',{class:'pill'+pillCls(r)},placeText(r))),meta?h('div',{class:'muted'},meta):null,r.note?h('div',{class:'muted'},'Note: '+r.note):null);})));});
+          return h('div',{class:'res'},h('div',{class:'row between'},h('span',null,danceLabel(r)),h('span',{class:'pill'+pillCls(r)},placeText(r))),meta?h('div',{class:'muted'},meta):null,r.note?h('div',{class:'muted'},'Note: '+r.note):null);})));});
     wrap.append(rc);
   }
   if(S.data.notes&&canSee('notes')){
@@ -451,7 +454,7 @@ function shell(tabs,main){
         S.mode==='admin'?h('span',{class:'muted',style:'font-size:.75rem'},h('span',{id:'live-stamp'},LIVE.at?'Updated '+LIVE.at.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}):'Live'),' ',h('button',{class:'link',onclick:function(){liveRefresh(true);}},'Refresh now')):null),
       tabs?h('nav',null,tabs.map(function(t){return h('button',{class:'tab','aria-current':String(S.tab===t[0]),onclick:function(){S.tab=t[0];S.error='';render();}},t[1]);})):null,
       tabs&&isAdmin()?mobileNav(tabs):null)),
-    h('div',{class:'wrap'},famBar()?h('div',{style:'padding-top:14px'},famBar()):null,tabs?main:h('main',null,main),h('div',{class:'muted',style:'font-size:.72rem;padding:14px 0 24px'},'Page version Dec 5 · c')));
+    h('div',{class:'wrap'},famBar()?h('div',{style:'padding-top:14px'},famBar()):null,tabs?main:h('main',null,main),h('div',{class:'muted',style:'font-size:.72rem;padding:14px 0 24px'},'Page version Dec 5 · d')));
 }
 function empty(t){return h('div',{class:'empty'},t);}
 
@@ -527,7 +530,7 @@ function resultsByFeis(rs,title){
       h('div',{class:'scroll'},h('table',null,
         h('thead',null,h('tr',null,['Dance','Level','Place','# of Competitors','Judge'].map(function(x){return h('th',null,x);}))),
         h('tbody',null,list.map(function(r){return h('tr',null,
-          h('td',null,r.dance,r.note?h('div',{class:'muted'},'Note: '+r.note):null),h('td',null,resLevel(r,byId(S.data.dancers,r.dancerId))),
+          h('td',null,danceLabel(r),r.note?h('div',{class:'muted'},'Note: '+r.note):null),h('td',null,resLevel(r,byId(S.data.dancers,r.dancerId))),
           h('td',null,h('span',{class:'pill'+pillCls(r)},placeText(r)),isWin(r)?' ':'',isWin(r)?h('span',{class:'muted'},'counts as a win'):''),
           h('td',null,r.competitors===''?'—':r.competitors),h('td',null,r.judge||''));}))))));
   });
@@ -592,7 +595,7 @@ function viewEntry(){
     F.loadedKey=key;F.rows={};F.status='';F.ok=false;F.number='';F.dirty=false;
     var dr=S.drafts[key];
     var ex=S.data.results.filter(function(r){return r.feisId===F.feisId&&r.dancerId===d.id;});
-    ex.forEach(function(r){F.rows[r.dance]={on:true,competitors:r.competitors,place:r.place,judge:r.judge||'',note:r.note||'',status:(!r.status||r.status==='placed')&&!(+r.place>0)?'pending':(r.status||'placed')};});
+    ex.forEach(function(r){F.rows[r.dance]={on:true,competitors:r.competitors,place:r.place,judge:r.judge||'',note:r.note||'',option:r.option||'',status:(!r.status||r.status==='placed')&&!(+r.place>0)?'pending':(r.status||'placed')};});
     if(ex.length)F.number=ex[0].number;
     if(dr){F.rows=dr.rows;F.number=dr.number;F.dirty=true;F.status='Your earlier entries for this dancer were kept. They save automatically as you type.';delete S.drafts[key];}
   }
@@ -605,7 +608,7 @@ function viewEntry(){
       h('label',{style:'flex:1 1 120px'},'Dancer number',
         h('input',{id:'entry-number',type:'text',inputmode:'numeric',maxlength:'12',value:F.number,oninput:function(e){F.number=e.target.value;touch(d,list);}})))));
   if(!feis)return wrap;
-  var list=dancesFor(feis);
+  var list=dancesFor(feis,d);
   wrap.append(h('div',{class:'card'},
     h('p',{class:'muted',style:'margin:0 0 4px'},(FEIS_TYPES[feis.type]||'Feis')+'. Tick the box beside each dance this dancer registered for; the rest stay greyed out. Competitors means the number in the dancer’s age group for that dance. Choose “Did not place”, “Registered – did not dance” or “Missed the dance” when there is no place. Unticking a dance and saving removes it.'),
     list.map(function(dn){
@@ -614,23 +617,25 @@ function viewEntry(){
       var lv=levelOf(d,dn);
       var tag=lv&&lv!=='x'?h('div',{class:'muted'},lv==='No'||lv==='Placed out'?(lv==='No'?'Not eligible':'Placed out'):lv):null;
       var on=!!r.on;
-      var stSel=h('select',{id:'s-'+id,disabled:!on,onchange:function(e){set('status')(e);render();}},
+      var isOpen=dn==='Open Event';var needOpt=isOpen&&!r.option;var off=!on||needOpt;
+      var stSel=h('select',{id:'s-'+id,disabled:off,onchange:function(e){set('status')(e);render();}},
         [['pending','Danced – result to be entered'],['placed','Placed'],['dnp','Did not place'],['sick','Registered – did not dance'],['missed','Missed the dance']].map(function(o){return h('option',{value:o[0],selected:o[0]===st},o[1]);}));
       var placed=st==='placed';
       var cb=h('input',{class:'cb',type:'checkbox',id:'on-'+id,checked:on,onchange:function(e){var o=Object.assign({},F.rows[dn]||{});o.on=e.target.checked;if(o.on&&!o.judge&&FEIS_JUDGE[F.feisId])o.judge=FEIS_JUDGE[F.feisId];F.rows[dn]=o;touch(d,list);render();}});
-      return h('div',{class:'dance-row'+(on?'':' off')},h('div',null,h('label',{class:'dchk'},cb,h('b',null,dn)),tag),
-        h('label',null,'Result',stSel),
-        h('label',null,'Place',h('input',{id:'p-'+id,type:'number',min:'1',inputmode:'numeric',value:placed?r.place:'',disabled:!on||!placed,oninput:set('place')})),
-        h('label',null,'Competitors',h('input',{id:'c-'+id,type:'number',min:'1',inputmode:'numeric',value:r.competitors,disabled:!on,oninput:set('competitors')})),
-        h('label',null,'Judge',h('input',{id:'j-'+id,type:'text',list:'judge-list',maxlength:'80',value:r.judge,disabled:!on,oninput:set('judge')})),
-        h('label',{class:'note-l'},'Notes (optional)',h('input',{id:'n-'+id,type:'text',maxlength:'300',value:r.note||'',disabled:!on,oninput:set('note')})));})));
+      return h('div',{class:'dance-row'+(on?'':' off')},h('div',null,h('label',{class:'dchk'},cb,h('b',null,isOpen?'Open Champion Event':dn)),tag),
+        isOpen?h('label',{class:'note-l'},'Which round? (required)',h('select',{id:'o-'+id,disabled:!on,onchange:function(e){set('option')(e);render();}},[h('option',{value:''},'Choose…')].concat(OPEN_OPTS.map(function(o){return h('option',{value:o,selected:r.option===o},o);})))):null,
+        h('label',{class:'wide'},'Result',stSel),
+        h('label',null,'Place',h('input',{id:'p-'+id,type:'number',min:'1',inputmode:'numeric',value:placed?r.place:'',disabled:off||!placed,oninput:set('place')})),
+        h('label',null,'Competitors',h('input',{id:'c-'+id,type:'number',min:'1',inputmode:'numeric',value:r.competitors,disabled:off,oninput:set('competitors')})),
+        h('label',{class:'wide'},'Judge',h('input',{id:'j-'+id,type:'text',list:'judge-list',maxlength:'80',value:r.judge,disabled:off,oninput:set('judge')})),
+        h('label',{class:'note-l'},'Notes (optional)',h('input',{id:'n-'+id,type:'text',maxlength:'300',value:r.note||'',disabled:off,oninput:set('note')})));})));
   wrap.append(h('datalist',{id:'judge-list'},JUDGES.map(function(j){return h('option',{value:j});})));
   var status=h('span',{id:'entry-status',class:F.ok?'ok':(F.status?'err':'muted')},F.status||'Changes save automatically as you go.');
   wrap.append(h('div',{class:'row',style:'align-items:center'},
     h('button',{class:'primary',disabled:S.busy,onclick:function(){saveEntry(d,list,status);}},S.busy?'Saving…':'Save results'),status));
   return wrap;
 }
-function mkRows(list){var F=S.form;return list.map(function(dn){var r=F.rows[dn]||{};if(!r.on)r={};return {dance:dn,on:!!r.on,competitors:r.competitors,place:r.status&&r.status!=='placed'?'':r.place,judge:r.judge,note:r.note,status:(!r.status||r.status==='pending')?'placed':r.status};});}
+function mkRows(list){var F=S.form;return list.map(function(dn){var r=F.rows[dn]||{};if(!r.on)r={};return {dance:dn,on:!!r.on,competitors:r.competitors,place:r.status&&r.status!=='placed'?'':r.place,judge:r.judge,note:r.note,option:dn==='Open Event'?(r.option||''):'',status:(!r.status||r.status==='pending')?'placed':r.status};});}
 /* Automatic saving: every edit is snapshotted and saved about a second later, even if the page changes in between. */
 var AUTO={t:null,snap:null,busy:false};
 function autoMsg(txt,cls){var el=document.getElementById('entry-status');if(el){el.className=cls;el.textContent=txt;}}
@@ -761,7 +766,7 @@ function viewFeisOne(){
     var body=[];
     Object.keys(by).map(function(id){return byId(S.data.dancers,id)||{id:id,name:'Unknown dancer'};}).sort(sortName).forEach(function(d){
       by[d.id].sort(function(a,b){return DANCES.indexOf(a.dance)-DANCES.indexOf(b.dance);}).forEach(function(r,i){
-        body.push(h('tr',null,h('td',null,i===0?d.name:h('span',{class:'rep'},d.name)),h('td',null,r.number?(i===0?'#'+r.number:h('span',{class:'rep'},'#'+r.number)):''),h('td',null,r.dance,r.note?h('div',{class:'muted'},'Note: '+r.note):null),
+        body.push(h('tr',null,h('td',null,i===0?d.name:h('span',{class:'rep'},d.name)),h('td',null,r.number?(i===0?'#'+r.number:h('span',{class:'rep'},'#'+r.number)):''),h('td',null,danceLabel(r),r.note?h('div',{class:'muted'},'Note: '+r.note):null),
           h('td',null,h('span',{class:'pill'+pillCls(r)},placeText(r))),h('td',null,r.competitors===''?'—':r.competitors),h('td',null,r.judge||'')));});});
     card.append(h('div',{class:'scroll'},h('table',null,
       h('thead',null,h('tr',null,['Dancer','No.','Dance','Place','In group','Judge'].map(function(x){return h('th',null,x);}))),h('tbody',null,body))));
@@ -825,7 +830,7 @@ function viewFeis(){
     Object.keys(by).map(function(id){return dBy[id];}).sort(sortName).forEach(function(d){
       by[d.id].sort(function(a,b){return byDateDesc(a,b)||DANCES.indexOf(a.dance)-DANCES.indexOf(b.dance);}).forEach(function(r,i){
         body.push(h('tr',null,h('td',null,i===0?h('b',null,d.name):''),h('td',null,fmtRange(feisBy[r.feisId])),h('td',null,feisBy[r.feisId].name),
-          h('td',null,r.dance),h('td',null,resLevel(r,d)),placeCell(r),h('td',null,grp(r))));});});
+          h('td',null,danceLabel(r)),h('td',null,resLevel(r,d)),placeCell(r),h('td',null,grp(r))));});});
   }else if(FV.mode==='level'){
     card.append(h('h2',null,(lvSel==='Open Champion'?'Champion (Open / Prelim)':lvSel)+' · '+rs.length+' result(s)'));
     head=['Dance','Feis','Place','Dancer','In group'];
@@ -838,7 +843,7 @@ function viewFeis(){
     card.append(h('h2',null,rs.filter(isWin).length+' qualifying win(s) · '+rs.filter(needsSize).length+' needing a group size'));
     head=['Dancer','Dance','Level','Feis','Date','Group size'];
     rs.slice().sort(function(a,b){return sortName(dBy[a.dancerId],dBy[b.dancerId])||DANCES.indexOf(a.dance)-DANCES.indexOf(b.dance)||byDateDesc(a,b);}).forEach(function(r){
-      body.push(h('tr',null,h('td',null,h('b',null,dBy[r.dancerId].name)),h('td',null,r.dance),h('td',null,resLevel(r,dBy[r.dancerId])),
+      body.push(h('tr',null,h('td',null,h('b',null,dBy[r.dancerId].name)),h('td',null,danceLabel(r)),h('td',null,resLevel(r,dBy[r.dancerId])),
         h('td',null,feisBy[r.feisId].name),h('td',null,fmtRange(feisBy[r.feisId])),h('td',null,needsSize(r)?h('span',{class:'pill flag'},'needs group size'):r.competitors)));});
   }
   card.append(h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,head.map(function(x){return h('th',null,x);}))),h('tbody',null,body))));
@@ -946,7 +951,7 @@ function viewYear(){
   else fc.append(h('div',{class:'scroll'},h('table',null,
     h('thead',null,h('tr',null,['Dancer','Dance','Feis','Competitors','Judge'].map(function(x){return h('th',null,x);}))),
     h('tbody',null,flags.map(function(r){var d=byId(S.data.dancers,r.dancerId)||{name:'Unknown dancer'};
-      return h('tr',null,h('td',null,d.name),h('td',null,r.dance),h('td',null,feisIds[r.feisId].name),h('td',null,r.competitors===''?'—':r.competitors),h('td',null,r.judge||''));})))));
+      return h('tr',null,h('td',null,d.name),h('td',null,danceLabel(r)),h('td',null,feisIds[r.feisId].name),h('td',null,r.competitors===''?'—':r.competitors),h('td',null,r.judge||''));})))));
   wrap.append(fc);
   var nz=rs.filter(needsSize);
   if(nz.length){var nc=h('div',{class:'card stack'},h('h2',null,'Needs group size ('+nz.length+')'),h('p',{class:'muted',style:'margin:0'},'First places with no group size entered. They aren’t counted as wins until the size is added.'));

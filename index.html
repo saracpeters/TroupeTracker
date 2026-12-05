@@ -181,6 +181,11 @@ function fmtRange(f){
   return fmtDate(a)+' – '+fmtDate(b);}
 function safeUrl(u){return /^https:\/\//i.test(u||'')?u:null;}
 function ordinal(n){n=+n;if(!n)return'';var s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
+var LIVE={at:null,sig:''};
+var ADMIN_TTL=12*3600*1000;
+function adminSave(){if(S.mode!=='admin'||!S.auth)return;var v=JSON.stringify({auth:S.auth,tab:S.tab,at:Date.now()});sstore('feis.admin',v);store('feis.admin',v);}
+function adminLoad(){var raw=sstore('feis.admin')||store('feis.admin');if(!raw)return null;try{var a=JSON.parse(raw);if(a&&a.at&&Date.now()-a.at>ADMIN_TTL)return null;return a;}catch(e){return null;}}
+function adminClear(){sstore('feis.admin',null);store('feis.admin',null);}
 function sstore(k,v){try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);}catch(e){}return null;}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;}
 function dancesFor(feis){return feis&&feis.type==='grade'?DANCES.filter(function(d){return GRADE_EXCLUDED.indexOf(d)<0;}):DANCES;}
@@ -275,11 +280,11 @@ async function boot(){
     if(S.error){store('feis.login',null);S.error='';}
   }
   if(S.mode!=='family'){
-    var adm=null;try{adm=JSON.parse(sstore('feis.admin')||'null');}catch(e){}
+    var adm=adminLoad();
     if(adm&&adm.auth&&adm.auth.password){
       await run(async function(){S.data=await api('adminData',adm.auth);
         S.mode='admin';S.auth=adm.auth;S.dancerId=null;S.tab=adm.tab||'home';S.showStudio=true;S.lastUser=adm.auth.staffUser||'';});
-      if(S.error){sstore('feis.admin',null);S.error='';S.mode=null;S.data=null;S.auth=null;}
+      if(S.error){adminClear();S.error='Your studio session ended. Please sign in again.';S.mode=null;S.data=null;S.auth=null;}
     }
   }
   render();
@@ -290,7 +295,7 @@ async function familyLogin(dancerId,code,keepTab){
   var tab=S.tab;
   var ok=await run(async function(){
     S.data=await api('familyData',{dancerId:dancerId,code:code});
-    S.mode='family';S.auth={code:code};S.dancerId=dancerId;S.tab=keepTab&&tab?tab:'mine';S.addSib=false;sstore('feis.admin',null);
+    S.mode='family';S.auth={code:code};S.dancerId=dancerId;S.tab=keepTab&&tab?tab:'mine';S.addSib=false;adminClear();
     var dn=(S.data.dancers[0]&&S.data.dancers[0].name)||'';famAdd({dancerId:dancerId,code:code,name:dn});
     store('feis.login',JSON.stringify({dancerId:dancerId,code:code}));return true;});
   render();return ok;
@@ -319,10 +324,10 @@ async function adminLogin(password,staffUser){
     var auth=staffUser?{staffUser:staffUser,password:password}:{password:password};
     S.data=await api('adminData',auth);
     S.mode='admin';S.auth=auth;S.dancerId=null;S.tab='home';return true;});
-  if(ok){sstore('feis.admin',JSON.stringify({auth:S.auth,tab:S.tab}));store('feis.login',null);}
+  if(ok){adminSave();store('feis.login',null);}
   render();return ok;
 }
-function logout(){S.mode=null;S.showStudio=false;S.auth=null;S.data=null;S.dancerId=null;S.error='';S.form={feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false};store('feis.login',null);store('feis.family',null);store('feis.view',null);sstore('feis.admin',null);S.drafts={};S.addSib=false;render();}
+function logout(){S.mode=null;S.showStudio=false;S.auth=null;S.data=null;S.dancerId=null;S.error='';S.form={feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false};store('feis.login',null);store('feis.family',null);store('feis.view',null);adminClear();S.drafts={};S.addSib=false;render();}
 async function reload(){
   await run(async function(){
     if(isAdmin())S.data=await api('adminData',authPayload());
@@ -338,7 +343,7 @@ async function mutate(action,payload){
 function render(){
   var app=document.getElementById('app');
   if(!S.mode){app.replaceChildren(shell(null,loginView()));return;}
-  if(S.mode==='admin'&&S.auth)sstore('feis.admin',JSON.stringify({auth:S.auth,tab:S.tab}));
+  adminSave();
   if(S.mode==='family')store('feis.view',JSON.stringify({dancerId:S.dancerId,tab:S.tab,feisId:S.form.feisId}));
   var OWN='owner';
   var tabs=isAdmin()
@@ -442,10 +447,11 @@ function shell(tabs,main){
   return h('div',null,
     h('header',null,h('div',{class:'wrap'},
       h('div',{class:'bar'},h('div',{class:'brand'},h('img',{class:'logo',src:'https://images.squarespace-cdn.com/content/v1/5b571f0fe74940a2625cfc8f/1532612553145-46L9EHBIEBOO2PXM1BG3/Peters_Logo_notag.jpg?format=750w',alt:'Peters School of Irish Dance',onerror:function(e){e.target.hidden=true;}}),h('h1',null,'Troupe Feis Results',h('small',null,'Peters School of Irish Dance'))),
-        S.mode?h('span',{class:'who'},isAdmin()?(isOwner()?'Studio':'Staff · '+((S.data.me&&S.data.me.name)||'')):'Family',h('button',{class:'link',onclick:logout},'Sign out')):null),
+        S.mode?h('span',{class:'who'},isAdmin()?(isOwner()?'Studio':'Staff · '+((S.data.me&&S.data.me.name)||'')):'Family',h('button',{class:'link',onclick:logout},'Sign out')):null,
+        S.mode==='admin'?h('span',{class:'muted',style:'font-size:.75rem'},h('span',{id:'live-stamp'},LIVE.at?'Updated '+LIVE.at.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}):'Live'),' ',h('button',{class:'link',onclick:function(){liveRefresh(true);}},'Refresh now')):null),
       tabs?h('nav',null,tabs.map(function(t){return h('button',{class:'tab','aria-current':String(S.tab===t[0]),onclick:function(){S.tab=t[0];S.error='';render();}},t[1]);})):null,
       tabs&&isAdmin()?mobileNav(tabs):null)),
-    h('div',{class:'wrap'},famBar()?h('div',{style:'padding-top:14px'},famBar()):null,tabs?main:h('main',null,main)));
+    h('div',{class:'wrap'},famBar()?h('div',{style:'padding-top:14px'},famBar()):null,tabs?main:h('main',null,main),h('div',{class:'muted',style:'font-size:.72rem;padding:14px 0 24px'},'Page version Dec 5 · c')));
 }
 function empty(t){return h('div',{class:'empty'},t);}
 
@@ -1370,6 +1376,28 @@ function viewFeiseanna(){
   wrap.append(list);return wrap;
 }
 
+/* Live results: staff screens quietly refresh every 20 seconds while the page is open and nobody is typing. */
+function liveSig(){var d=S.data||{};return JSON.stringify([d.results,d.attendance,d.feis,d.dancers&&d.dancers.length,d.notes&&d.notes.length,d.schedule&&d.schedule.length]);}
+function liveStamp(){var el=document.getElementById('live-stamp');if(el)el.textContent=LIVE.at?'Updated '+LIVE.at.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}):'';}
+async function liveRefresh(manual){
+  if(S.mode!=='admin'||S.busy)return;
+  if(!manual){
+    if(document.visibilityState==='hidden')return;
+    var ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+  }
+  var before=liveSig();
+  try{var d=await api('adminData',authPayload());
+    if(S.mode!=='admin')return;
+    var ae2=document.activeElement;
+    S.data=d;LIVE.at=new Date();
+    if(liveSig()!==before){
+      if(manual||!(ae2&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae2.tagName)))render();
+    }
+    liveStamp();
+  }catch(e){}
+}
+setInterval(function(){liveRefresh(false);},20000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')liveRefresh(false);});
 boot();
 })();
 </script>

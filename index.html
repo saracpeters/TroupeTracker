@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Troupe Feis Results</title>
+<title>Troupe Feis Tracker</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 :root{
@@ -449,12 +449,12 @@ function viewDancerProfile(){
 function shell(tabs,main){
   return h('div',null,
     h('header',null,h('div',{class:'wrap'},
-      h('div',{class:'bar'},h('div',{class:'brand'},h('img',{class:'logo',src:'https://images.squarespace-cdn.com/content/v1/5b571f0fe74940a2625cfc8f/1532612553145-46L9EHBIEBOO2PXM1BG3/Peters_Logo_notag.jpg?format=750w',alt:'Peters School of Irish Dance',onerror:function(e){e.target.hidden=true;}}),h('h1',null,'Troupe Feis Results',h('small',null,'Peters School of Irish Dance'))),
+      h('div',{class:'bar'},h('div',{class:'brand'},h('img',{class:'logo',src:'https://images.squarespace-cdn.com/content/v1/5b571f0fe74940a2625cfc8f/1532612553145-46L9EHBIEBOO2PXM1BG3/Peters_Logo_notag.jpg?format=750w',alt:'Peters School of Irish Dance',onerror:function(e){e.target.hidden=true;}}),h('h1',null,'Troupe Feis Tracker',h('small',null,'Peters School of Irish Dance'))),
         S.mode?h('span',{class:'who'},isAdmin()?(isOwner()?'Studio':'Staff · '+((S.data.me&&S.data.me.name)||'')):'Family',h('button',{class:'link',onclick:logout},'Sign out')):null,
         S.mode==='admin'?h('span',{class:'muted',style:'font-size:.75rem'},h('span',{id:'live-stamp'},LIVE.at?'Updated '+LIVE.at.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}):'Live'),' ',h('button',{class:'link',onclick:function(){liveRefresh(true);}},'Refresh now')):null),
       tabs?h('nav',null,tabs.map(function(t){return h('button',{class:'tab','aria-current':String(S.tab===t[0]),onclick:function(){S.tab=t[0];S.error='';render();}},t[1]);})):null,
       tabs&&isAdmin()?mobileNav(tabs):null)),
-    h('div',{class:'wrap'},famBar()?h('div',{style:'padding-top:14px'},famBar()):null,tabs?main:h('main',null,main),h('div',{class:'muted',style:'font-size:.72rem;padding:14px 0 24px'},'Page version Dec 5 · d')));
+    h('div',{class:'wrap'},famBar()?h('div',{style:'padding-top:14px'},famBar()):null,tabs?main:h('main',null,main),h('div',{class:'muted',style:'font-size:.72rem;padding:14px 0 24px'},'Page version Dec 5 · e')));
 }
 function empty(t){return h('div',{class:'empty'},t);}
 

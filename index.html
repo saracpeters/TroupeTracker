@@ -181,6 +181,7 @@ function fmtRange(f){
   return fmtDate(a)+' – '+fmtDate(b);}
 function safeUrl(u){return /^https:\/\//i.test(u||'')?u:null;}
 function ordinal(n){n=+n;if(!n)return'';var s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
+function sstore(k,v){try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);}catch(e){}return null;}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;}
 function dancesFor(feis){return feis&&feis.type==='grade'?DANCES.filter(function(d){return GRADE_EXCLUDED.indexOf(d)<0;}):DANCES;}
 function seasonOf(d){var y=+(d||'').slice(0,4),m=+(d||'').slice(5,7);return m>=8?y:y-1;}
@@ -273,6 +274,14 @@ async function boot(){
       try{var v=JSON.parse(store('feis.view')||'null');if(v&&v.dancerId===saved.dancerId){if(v.tab==='entry'||v.tab==='mine')S.tab=v.tab;if(v.feisId&&S.data.feis.some(function(f){return f.id===v.feisId;}))S.form.feisId=v.feisId;}}catch(e){}});
     if(S.error){store('feis.login',null);S.error='';}
   }
+  if(S.mode!=='family'){
+    var adm=null;try{adm=JSON.parse(sstore('feis.admin')||'null');}catch(e){}
+    if(adm&&adm.auth&&adm.auth.password){
+      await run(async function(){S.data=await api('adminData',adm.auth);
+        S.mode='admin';S.auth=adm.auth;S.dancerId=null;S.tab=adm.tab||'home';S.showStudio=true;S.lastUser=adm.auth.staffUser||'';});
+      if(S.error){sstore('feis.admin',null);S.error='';S.mode=null;S.data=null;S.auth=null;}
+    }
+  }
   render();
 }
 function famList(){try{var l=JSON.parse(store('feis.family')||'[]');return Array.isArray(l)?l:[];}catch(e){return [];}}
@@ -281,7 +290,7 @@ async function familyLogin(dancerId,code,keepTab){
   var tab=S.tab;
   var ok=await run(async function(){
     S.data=await api('familyData',{dancerId:dancerId,code:code});
-    S.mode='family';S.auth={code:code};S.dancerId=dancerId;S.tab=keepTab&&tab?tab:'mine';S.addSib=false;
+    S.mode='family';S.auth={code:code};S.dancerId=dancerId;S.tab=keepTab&&tab?tab:'mine';S.addSib=false;sstore('feis.admin',null);
     var dn=(S.data.dancers[0]&&S.data.dancers[0].name)||'';famAdd({dancerId:dancerId,code:code,name:dn});
     store('feis.login',JSON.stringify({dancerId:dancerId,code:code}));return true;});
   render();return ok;
@@ -310,9 +319,10 @@ async function adminLogin(password,staffUser){
     var auth=staffUser?{staffUser:staffUser,password:password}:{password:password};
     S.data=await api('adminData',auth);
     S.mode='admin';S.auth=auth;S.dancerId=null;S.tab='home';return true;});
+  if(ok){sstore('feis.admin',JSON.stringify({auth:S.auth,tab:S.tab}));store('feis.login',null);}
   render();return ok;
 }
-function logout(){S.mode=null;S.showStudio=false;S.auth=null;S.data=null;S.dancerId=null;S.error='';S.form={feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false};store('feis.login',null);store('feis.family',null);store('feis.view',null);S.drafts={};S.addSib=false;render();}
+function logout(){S.mode=null;S.showStudio=false;S.auth=null;S.data=null;S.dancerId=null;S.error='';S.form={feisId:'',number:'',rows:{},loadedKey:'',status:'',ok:false};store('feis.login',null);store('feis.family',null);store('feis.view',null);sstore('feis.admin',null);S.drafts={};S.addSib=false;render();}
 async function reload(){
   await run(async function(){
     if(isAdmin())S.data=await api('adminData',authPayload());
@@ -328,6 +338,7 @@ async function mutate(action,payload){
 function render(){
   var app=document.getElementById('app');
   if(!S.mode){app.replaceChildren(shell(null,loginView()));return;}
+  if(S.mode==='admin'&&S.auth)sstore('feis.admin',JSON.stringify({auth:S.auth,tab:S.tab}));
   if(S.mode==='family')store('feis.view',JSON.stringify({dancerId:S.dancerId,tab:S.tab,feisId:S.form.feisId}));
   var OWN='owner';
   var tabs=isAdmin()
